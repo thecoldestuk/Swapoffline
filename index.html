@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Genjutsu Swap Offline</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Genjutsu">
+<meta name="color-scheme" content="light dark">
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#1b1b1f; --mute:#6b6b76; --line:#e2e0da; --accent:#5b3df5; --accent-ink:#fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f0f12; --card:#18181d; --ink:#f1f0f5; --mute:#9a9aa8; --line:#2a2a33; --accent:#8b74ff; --accent-ink:#0f0f12; }
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:calc(20px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom)); }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  .sub { color:var(--mute); margin:0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  .card h2 { font-size:1rem; margin:0 0 10px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:560px){ .row{ grid-template-columns:1fr; } }
+  label.file { display:block; border:1.5px dashed var(--line); border-radius:12px; padding:14px; text-align:center; cursor:pointer; color:var(--mute); }
+  label.file.ok { border-style:solid; border-color:var(--accent); color:var(--ink); }
+  input[type=file] { display:none; }
+  .thumb { width:100%; max-height:200px; object-fit:contain; border-radius:8px; margin-top:8px; display:none; }
+  .ctl { display:grid; grid-template-columns:110px 1fr 44px; align-items:center; gap:8px; margin:8px 0; font-size:.9rem; }
+  .ctl output { text-align:right; color:var(--mute); font-variant-numeric:tabular-nums; }
+  select { width:100%; padding:8px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  button { font:inherit; border:0; border-radius:10px; padding:12px 18px; cursor:pointer; background:var(--accent); color:var(--accent-ink); font-weight:600; }
+  button.ghost { background:transparent; color:var(--ink); border:1px solid var(--line); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+  canvas#out, video#result { width:100%; border-radius:10px; background:#000; display:block; }
+  video#result { display:none; margin-top:10px; }
+  .bar { height:8px; background:var(--line); border-radius:6px; overflow:hidden; margin-top:10px; }
+  .bar > div { height:100%; width:0; background:var(--accent); transition:width .2s; }
+  #status { color:var(--mute); font-size:.9rem; margin-top:8px; min-height:1.3em; }
+  .consent { display:flex; gap:10px; align-items:flex-start; font-size:.9rem; }
+  .consent input { margin-top:4px; accent-color:var(--accent); }
+  a.dl { display:none; text-decoration:none; padding:12px 18px; border-radius:10px; background:var(--ink); color:var(--bg); font-weight:600; }
+  .note { color:var(--mute); font-size:.82rem; }
+  #srcvid { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Genjutsu Swap Offline</h1>
+  <p class="sub">Put a person from a photo into a video, like wearing a hat. Runs on your phone's own chip, free. After one online visit it works with no internet. Nothing is uploaded.</p>
+
+  <div class="card">
+    <h2>1. Add your files</h2>
+    <div class="row">
+      <div>
+        <label class="file" id="photoLbl">Choose photo of the person
+          <input type="file" id="photoIn" accept="image/*">
+        </label>
+        <img id="thumb" class="thumb" alt="">
+      </div>
+      <div>
+        <label class="file" id="videoLbl">Choose target video (any length)
+          <input type="file" id="videoIn" accept="video/*">
+        </label>
+        <div class="note" id="vinfo"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Adjust</h2>
+    <div class="ctl"><span>Mode</span>
+      <select id="mode"><option value="head">Head only (like a hat)</option><option value="body">Whole cut-out person</option></select><span></span></div>
+    <div class="ctl"><span>Size</span><input type="range" id="size" min="0.5" max="3" step="0.05" value="1.3"><output id="sizeO">1.30</output></div>
+    <div class="ctl"><span>Move up/down</span><input type="range" id="offY" min="-1.5" max="1.5" step="0.05" value="0"><output id="offYO">0.00</output></div>
+    <div class="ctl"><span>Move left/right</span><input type="range" id="offX" min="-1.5" max="1.5" step="0.05" value="0"><output id="offXO">0.00</output></div>
+    <div class="ctl"><span>Colour match</span><input type="range" id="match" min="0" max="1" step="0.05" value="0.8"><output id="matchO">0.80</output></div>
+    <div class="ctl"><span>Output size</span>
+      <select id="res"><option value="480" selected>480p</option><option value="720">720p</option><option value="1080">1080p</option></select><span></span></div>
+  </div>
+
+  <div class="card">
+    <h2>3. Preview &amp; export</h2>
+    <canvas id="out" width="640" height="360"></canvas>
+    <div class="bar"><div id="prog"></div></div>
+    <div id="status">Loading models…</div>
+    <div class="note" id="offl"></div>
+    <label class="consent" style="margin-top:12px">
+      <input type="checkbox" id="consent">
+      <span>I have permission from the person in the photo and anyone in the video, and I will not use the result to deceive, harass or impersonate anyone.</span>
+    </label>
+    <div class="actions">
+      <button id="startBtn" disabled>Start swap</button>
+      <button id="stopBtn" class="ghost" disabled>Stop &amp; save</button>
+      <a id="dl" class="dl">Download</a>
+    </div>
+    <video id="result" controls playsinline></video>
+    <p class="note">Export plays the video in real time, so a 2‑minute video takes about 2 minutes. Keep this tab open and the screen on (the app asks the phone not to sleep). The largest face in the video is the one that gets swapped.</p>
+  </div>
+</main>
+<video id="srcvid" playsinline preload="auto"></video>
+<script type="module" src="app.js"></script>
+</body>
+</html>
